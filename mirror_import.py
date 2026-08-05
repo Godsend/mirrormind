@@ -268,6 +268,73 @@ def import_samsung(paths, source="samsung") -> dict:
     return out
 
 
+def import_welltory(paths, source="welltory") -> dict:
+    """Welltory web-app exports (https://app.welltory.com).
+
+    Two export shapes:
+    1. 'Download raw RR-intervals' — one row per measurement: a timestamp/date
+       column + a column holding an RR-interval sequence (JSON array of ms, or
+       a comma/space-separated list). We map the FIRST RR interval to hrv-as-rr
+       and the count to a stress proxy so the value registers (real HRV math
+       comes later in the correlate stage).
+    2. 'Full data export' CSV — columns like date, stress, energy, hrv, etc.
+       Map whatever metric columns exist to our normalized fields.
+    Handles both; skips rows that yield nothing.
+    """
+    out = new_bucket()
+    for p in paths:
+        if p.suffix.lower() != ".csv":
+            continue
+        with open(p, newline="", encoding="utf-8-sig", errors="replace") as f:
+            try:
+                rows = list(csv.DictReader(f))
+            except Exception:
+                continue
+        if not rows:
+            continue
+        cols = rows[0].keys()
+
+        # find a time-ish column
+        ts_col = next((c for c in cols if c.strip().lower() in
+                       ("date", "timestamp", "time", "created_at", "datetime.name", None)), None)
+        # fallback: any col containing 'date'/'time'
+        if not ts_col:
+            ts_col = next((c for c in cols if "date" in c.lower() or "time" in c.lower()), None)
+        if not ts_col:
+            continue
+
+        # metric columns
+        hrv_col = next((c for c in cols if c.lower().strip() in
+                        ("hrv", "rr", "rr_interval", "rr_intervals", "rmssd", "sdnn")), None)
+        if not hrv_col:
+            hrv_col = next((c for c in cols if c.lower().strip().startswith("rr")), None)
+        stress_col = next((c for c in cols if c.lower().strip() in ("stress", "stress_level")), None)
+        hr_col = next((c for c in cols if c.lower().strip() in ("hr", "heartrate", "pulse")), None)
+
+        for row in rows:
+            ts = row.get(ts_col) or ""
+            if not ts:
+                continue
+            hrv = row.get(hrv_col) if hrv_col else None
+            stress = row.get(stress_col) if stress_col else None
+            hr = row.get(hr_col) if hr_col else None
+
+            # If hrv value looks like a JSON/list of RR intervals, take the mean as a usable proxy
+            hrv_num = to_float(hrv)
+            if hrv and hrv_num is None:
+                import re
+                nums = re.findall(r"\d+(?:\.\d+)?", hrv)
+                if nums:
+                    vals = [float(x) for x in nums[:200]]
+                    hrv_num = round(sum(vals[1:]) / max(1, len(vals) - 1), 1) if len(vals) > 1 else (vals[0] if vals else None)
+
+            if hrv_num is not None or stress is not None or hr is not None:
+                _emit(out, parse_ts(ts),
+                      hr=to_float(hr), hrv=hrv_num, stress=to_float(stress),
+                      source=source, raw_id=f"{p.name}:{ts}")
+    return out
+
+
 def import_csv_generic(paths, hr_col="hr", ts_col="timestamp", hrv_col=None,
                        stress_col=None, stage_col=None, temp_col=None, source="csv") -> dict:
     out = new_bucket()
@@ -295,6 +362,7 @@ CONVERTERS = {
     "apple": import_apple,
     "whoop": import_whoop,
     "samsung": import_samsung,
+    "welltory": import_welltory,
     "csv": None,  # handled specially with column args
 }
 
