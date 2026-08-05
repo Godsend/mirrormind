@@ -1,0 +1,31 @@
+# Health data — NEVER commit. This is the whole point of the project: privacy.
+raw/
+import/
+features/
+state/import_state.json
+
+# Journal contains personal reactions — keep private by default
+import/journal_*.csv
+journal.md
+
+# Reports may contain personal findings — uncomment to publish:
+# reports/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local config
+.env
+*.local
+
+# The raw Samsung export (if copied locally) — exclude entirely
+samsunghealth_*/
