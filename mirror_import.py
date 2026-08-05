@@ -268,6 +268,39 @@ def import_samsung(paths, source="samsung") -> dict:
     return out
 
 
+def import_welltory_json(paths, source="welltory") -> dict:
+    """Welltory rr.json export — the 'Download raw RR-intervals' payload.
+
+    Each record: time_start, bpm, meanrr, rmssd, rmssd_score, sdnn, sd1, pnn50,
+    hf, lf, vlf, cv, sns_tonus_percent, psns_tonus, stress_category,
+    energy_category, productivity_percent, resilience, is_sleeping, time_of_day...
+    Maps to our normalized schema: ts, hr (bpm), hrv (rmssd — the gold standard),
+    plus stress (0-100 from arousal_percent if present).
+    """
+    out = new_bucket()
+    for p in paths:
+        if p.suffix.lower() != ".json":
+            continue
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(data, list):
+            continue
+        for rec in data:
+            ts = rec.get("time_start")
+            if not ts:
+                continue
+            hr = rec.get("bpm")
+            hrv = rec.get("rmssd") or rec.get("rmssd_score")
+            stress = rec.get("context_arousal_percent")
+            stage = "sleep" if rec.get("is_sleeping") else None
+            _emit(out, parse_ts(ts), hr=to_float(hr), hrv=to_float(hrv),
+                  stress=to_float(stress), stage=stage, source=source,
+                  raw_id=f"{p.name}:{rec.get('id', ts)}")
+    return out
+
+
 def import_welltory(paths, source="welltory") -> dict:
     """Welltory web-app exports (https://app.welltory.com).
 
@@ -411,6 +444,19 @@ def main() -> int:
         out = import_csv_generic(fresh, hr_col=args.hr_col, ts_col=args.ts_col,
                                  hrv_col=args.hrv_col, stress_col=args.stress_col,
                                  stage_col=args.stage_col, temp_col=args.temp_col)
+    elif args.device == "welltory":
+        # Welltory export can be JSON (rr.json) or CSV (web-app export) — pick per file.
+        json_files = [p for p in fresh if p.suffix.lower() == ".json"]
+        csv_files = [p for p in fresh if p.suffix.lower() == ".csv"]
+        out = new_bucket()
+        if json_files:
+            j = import_welltory_json(json_files)
+            for k in out:
+                out[k].extend(j[k])
+        if csv_files:
+            c = import_welltory(csv_files)
+            for k in out:
+                out[k].extend(c[k])
     else:
         out = CONVERTERS[args.device](fresh)
 

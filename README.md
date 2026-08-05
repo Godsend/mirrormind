@@ -108,3 +108,28 @@ their explicit privacy tradeoffs.
   deep:light ratio is the real signal, not the absolute awake share).
 
 *Schema v0.1 — expect churn. Built by a human, audited by its own mirror.*
+
+## First real findings (Aug 2026, 3-month Samsung sample)
+
+- HR: median 72 bpm; lowest 10:00–13:00 (~61 bpm), **evening peak 18:00–20:00
+  (~77 bpm)**.
+- Stress: lowest 11:00–12:00 (19–23), **climbs steadily to a 19:00–20:00 peak
+  (~40)** — the evening is the high-reactivity window.
+- HR and stress move together (both dip midday, both crest at 19:00) — a
+  genuine daily sympathetic-tone wave.
+- Sleep: 60 nights; deep ~6% / light ~42% / REM ~11% / awake-tagged ~40%
+  (awake % is inflated by per-minute tagging incl. normal arousals — the
+  deep:light ratio is the real signal, not the absolute awake share).
+
+## Welltory cross-validation (adds HRV, Aug 2026)
+
+- 230 HRV (rmssd) measurements, Sep 2023 – Jul 2026. Median 44ms (22–159).
+- **HRV↔stress r = −0.749, HRV↔HR r = −0.485** — independently confirms
+  stress readings track autonomic state (metric is real, not noise).
+- **Revision of the evening finding:** evening (19:00) HRV is 45ms — NOT
+  depressed. The evening HR/stress peak is contextual/behavioral, not a
+  sympathetic crisis. True HRV troughs are 00:00–02:00 (sleep) and 13:00–15:00
+  + 22:00–23:00.
+- **Trigger implication:** alarm on HR *and* HRV co-occurrence (sympathetic
+  event), not HR alone — solves the nightly false-positive the single-metric
+  trigger would have produced.
